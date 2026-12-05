@@ -2648,8 +2648,7 @@ function buildFields(id) {
     if (pc) {
       var k3 = pc.dataset.set;
       state.tools[id][k3] = clampVal(id, k3, pc.dataset.val);
-      if (id === 'deposit-tax' && k3 === 'year') state.tools[id].keyRate = { 2023: 16, 2024: 21, 2025: 21, 2026: 16.5, 2027: 16 }[Number(pc.dataset.val)];
-      markDirty(id); persist();
+      if (id === 'deposit-tax' && k3 === 'year') state.tools[id].keyRate = { 2023: 16, 2024: 21, 2025: 21, 2026: 16, 2027: 16 }[Number(pc.dataset.val)];
     }
   });
 }
