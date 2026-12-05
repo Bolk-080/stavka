@@ -816,7 +816,8 @@ footer{background:var(--bg2);border-top:1px solid var(--line);padding:40px 0 cal
     <tr><td>2023</td><td>16%</td><td>160 000 ₽</td></tr>
     <tr><td>2024</td><td>21%</td><td>210 000 ₽</td></tr>
     <tr><td>2025</td><td>21%</td><td>210 000 ₽</td></tr>
-    <tr><td>2026</td><td>уточняется</td><td>1 млн × КС</td></tr></table>
+    <tr><td>2026</td><td>уточняется</td><td>1 млн × КС</td></tr>
+    <tr><td>2027</td><td>16%</td><td>160 000 ₽</td></tr></table>
     <h4>Вычеты</h4>
     <div class="formula">Жильё 2 млн + проценты 3 млн · социальный 150 тыс./год
 Обучение детей 110 тыс. на ребёнка · дорогое лечение без лимита
@@ -1402,34 +1403,55 @@ var TOOLS = [
   chartTitle: 'Лимит и превышение', chartSub: 'какая часть облагается', tableTitle: 'Расчёт налога',
   terms: ['limit', 'ks'],
   fields: [
-    chipsF('year', 'Год процентов', [[2023, '2023'], [2024, '2024'], [2025, '2025'], [2026, '2026']], 2025),
+    chipsF('year', 'Год процентов', [[2023, '2023'], [2024, '2024'], [2025, '2025'], [2026, '2026'], [2027, '2027']], 2025),
     money('interest', 'Проценты по всем вкладам за год', 26e4, 0, 2e6, 5e3, { max: 5e7 }),
     pct('keyRate', 'Макс. ключевая ставка года', 16, 5, 25, 0.25, { adv: 1, min: 1, max: 35 }),
-    bool('high', '15% на всю базу', false, { adv: 1 })
+    money('totalIncome', 'Совокупный доход (зарплата + прочее)', 2e6, 0, 1e7, 5e4, { adv: 1, max: 5e7, show: function (s) { return s.year === 2027; } }),
+    bool('high', '15% на всю базу', false, { adv: 1, show: function (s) { return s.year !== 2027; } })
   ],
   compute: function (p) {
     var lim = 1e6 * p.keyRate / 100;
     var base = Math.max(0, p.interest - lim);
-    var tax = p.high ? base * 0.15 : taxInt(p.interest, lim);
+    var tax, rateText, noteText;
+    
+    if (p.year === 2027) {
+        // Новая схема: полная прогрессивная шкала 13-22%
+        var totalIncome = p.totalIncome || 0;
+        var incomeWithInterest = totalIncome + base;
+        var brackets = [[2.4e6, 0.13], [5e6, 0.15], [20e6, 0.18], [50e6, 0.20], [Infinity, 0.22]];
+        var rate = 0.13;
+        for (var i = 0; i < brackets.length; i++) {
+            if (incomeWithInterest <= brackets[i][0]) { rate = brackets[i][1]; break; }
+        }
+        tax = base * rate;
+        rateText = (rate * 100).toFixed(0) + '% (прогрессия)';
+        noteText = 'С 2027 года банки удерживают 13% сразу, ФНС пересчитывает по полной шкале 13-22% с учётом всех доходов. Лимит 160 000 ₽ (1 млн × 16%). Декларация не нужна — банк налоговый агент.';
+    } else {
+        // Старая схема: 13% или 15%
+        tax = p.high ? base * 0.15 : taxInt(p.interest, lim);
+        rateText = p.high ? '15%' : '13% / 15%';
+        noteText = 'Лимит един на человека по всем банкам. Счета до 1% и эскроу не учитываются. Для ' + p.year + ' года проверьте максимальную ключевую ставку на cbr.ru. Ставка 13% или 15% зависит от совокупного дохода за год (зарплата + проценты + прочее), а не только от процентов. Калькулятор оценивает налог по одному лишь превышению по вкладам — если есть другие крупные доходы, часть процентов может попасть под 15%.';
+    }
+    
     return {
-      metrics: [
-        { l: 'Лимит года', v: lim, s: '1 млн × ' + nf1.format(p.keyRate) + '%', c: 'cyan' },
-        { l: 'База', v: base, s: 'сверх лимита', c: 'gold' },
-        { l: 'НДФЛ', v: tax, s: 'до 1 декабря ' + (p.year + 1), c: 'red' },
-        { l: 'На руки', v: p.interest - tax, s: 'после налога', c: 'ok' }
-      ],
-      chips: [
-        { t: 'Эффективная ставка: <b>' + fP(p.interest > 0 ? tax / p.interest * 100 : 0, 2) + '</b>' },
-        base > 0 ? { t: 'Облагается <b>' + fM(base) + '</b>' } : { t: 'Налог не начисляется' },
-        { t: 'Декларация не нужна' }
-      ],
-      chart: { type: 'donut', series: [{ label: 'Не облагается', color: C.ok, data: [Math.min(p.interest, lim)] }, { label: 'База', color: C.red, data: [base] }], labels: ['за ' + p.year], ticks: [] },
-      table: {
-        head: [{ t: 'Показатель' }, { t: 'Значение', n: 1 }],
-        rows: [['Проценты за ' + p.year, cell(p.interest)], ['Необлагаемый лимит', cell(lim, 'pos')], ['Налоговая база', cell(base, 'gd')], ['Ставка', p.high ? '15%' : '13% / 15%'], ['НДФЛ', cell(tax, 'neg')]],
-        foot: ['На руки', cell(p.interest - tax)], count: '5 строк'
-      },
-      note: 'Лимит един на человека по всем банкам. Счета до 1% и эскроу не учитываются. Для ' + p.year + ' года проверьте максимальную ключевую ставку на cbr.ru. Ставка 13% или 15% зависит от совокупного дохода за год (зарплата + проценты + прочее), а не только от процентов. Калькулятор оценивает налог по одному лишь превышению по вкладам — если есть другие крупные доходы, часть процентов может попасть под 15%.'
+        metrics: [
+            { l: 'Лимит года', v: lim, s: '1 млн × ' + nf1.format(p.keyRate) + '%', c: 'cyan' },
+            { l: 'База', v: base, s: 'сверх лимита', c: 'gold' },
+            { l: 'НДФЛ', v: tax, s: 'до 1 декабря ' + (p.year + 1), c: 'red' },
+            { l: 'На руки', v: p.interest - tax, s: 'после налога', c: 'ok' }
+        ],
+        chips: [
+            { t: 'Эффективная ставка: <b>' + fP(p.interest > 0 ? tax / p.interest * 100 : 0, 2) + '</b>' },
+            base > 0 ? { t: 'Облагается <b>' + fM(base) + '</b>' } : { t: 'Налог не начисляется' },
+            { t: 'Декларация не нужна' }
+        ],
+        chart: { type: 'donut', series: [{ label: 'Не облагается', color: C.ok, data: [Math.min(p.interest, lim)] }, { label: 'База', color: C.red, data: [base] }], labels: ['за ' + p.year], ticks: [] },
+        table: {
+            head: [{ t: 'Показатель' }, { t: 'Значение', n: 1 }],
+            rows: [['Проценты за ' + p.year, cell(p.interest)], ['Необлагаемый лимит', cell(lim, 'pos')], ['Налоговая база', cell(base, 'gd')], ['Ставка', rateText], ['НДФЛ', cell(tax, 'neg')]],
+            foot: ['На руки', cell(p.interest - tax)], count: '5 строк'
+        },
+        note: noteText
     };
   }
 },
@@ -2626,7 +2648,7 @@ function buildFields(id) {
     if (pc) {
       var k3 = pc.dataset.set;
       state.tools[id][k3] = clampVal(id, k3, pc.dataset.val);
-      if (id === 'deposit-tax' && k3 === 'year') state.tools[id].keyRate = { 2023: 16, 2024: 21, 2025: 21, 2026: 16.5 }[Number(pc.dataset.val)];
+      if (id === 'deposit-tax' && k3 === 'year') state.tools[id].keyRate = { 2023: 16, 2024: 21, 2025: 21, 2026: 16.5, 2027: 16 }[Number(pc.dataset.val)];
       markDirty(id); persist();
     }
   });
