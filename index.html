@@ -1455,7 +1455,7 @@ var TOOLS = [
         chart: { type: 'donut', series: [{ label: 'Не облагается', color: C.ok, data: [Math.min(p.interest, lim)] }, { label: 'База', color: C.red, data: [base] }], labels: ['за ' + p.year], ticks: [] },
         table: {
             head: [{ t: 'Показатель' }, { t: 'Значение', n: 1 }],
-            rows: [['Проценты за ' + p.year, cell(p.interest)], ['Необлагаемый лимит', cell(lim, 'pos')], ['Налоговая база', cell(base, 'gd')], ['Ставка', rateText], ['НДФЛ', cell(tax, 'neg')]],
+            rows: [['Проценты за ' + p.year, cell(p.interest)], ['Необлагаемый лимит', cell(lim, 'pos')], ['Налоговая база', cell(base, 'gd')], ['Ставка', {v: rateText, c: 'num'}], ['НДФЛ', cell(tax, 'neg')]],
             foot: ['На руки', cell(p.interest - tax)], count: '5 строк'
         },
         note: noteText
